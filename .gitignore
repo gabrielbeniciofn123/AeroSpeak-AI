@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+.env*
+!.env.example
+.DS_Store
+playwright-report/
+test-results/
+artifacts/
+*.log
+.openai/*.local.json
