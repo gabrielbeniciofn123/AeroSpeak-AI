@@ -11,6 +11,9 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/domain.test.ts tests/security.test.ts tests/database.test.ts",
     "test:db": "tsx --test tests/database.test.ts",
+    "test:unit": "tsx --test tests/domain.test.ts",
+    "test:security": "tsx --test tests/security.test.ts",
+    "check:repository": "node scripts/check-repository.mjs",
     "test:e2e": "playwright test",
     "format": "prettier --write src tests scripts *.ts *.mjs *.json README.md"
   },
