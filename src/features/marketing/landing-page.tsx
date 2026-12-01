@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/shared/app-link";
 import { useState } from "react";
 import {
   AudioLines,
@@ -137,7 +137,7 @@ export function LandingPage() {
           ))}
           <Link href="/login">{t("Entrar", "Log in")}</Link>
           <Link href="/signup" className="text-blue">
-            {t("Criar conta demonstrativa", "Create demo account")}
+            {t("Criar minha conta", "Create my account")}
           </Link>
           <div className="flex gap-2">
             <LanguageToggle />
@@ -165,8 +165,8 @@ export function LandingPage() {
             </h1>
             <p className="hero-description">
               {t(
-                "Prepare-se para o Santos Dumont English Assessment com uma examinadora virtual de inteligência artificial e avaliações personalizadas.",
-                "Prepare for the Santos Dumont English Assessment with a virtual AI examiner and personalized assessments.",
+                "Prepare seu inglês aeronáutico com prática guiada e uma rotina de estudos. Conheça também a demonstração da futura examinadora virtual.",
+                "Build your aviation English with guided practice and a study routine. Explore the demonstration of our future virtual examiner.",
               )}
             </p>
             <div className="hero-ctas">
@@ -174,7 +174,7 @@ export function LandingPage() {
                 <Link href="/signup">{t("Começar meu treinamento", "Start my training")}</Link>
               </Button>
               <Button size="lg" variant="outline" asChild>
-                <Link href="/dashboard/examiner">
+                <Link href="/demo/dashboard/examiner">
                   <Play size={16} fill="currentColor" />
                   {t("Conhecer o simulador", "Explore the simulator")}
                 </Link>
@@ -383,7 +383,7 @@ export function LandingPage() {
                 </p>
               </div>
               <Button asChild>
-                <Link href="/dashboard/examiner">
+                <Link href="/demo/dashboard/examiner">
                   <Play size={16} />
                   {t("Experimentar a demonstração", "Try the demonstration")}
                 </Link>
@@ -413,7 +413,7 @@ export function LandingPage() {
                 </p>
               </div>
               <Button asChild variant="outline">
-                <Link href="/dashboard/training">
+                <Link href="/demo/dashboard/training">
                   <Layers3 size={16} />
                   {t("Explorar treinamentos", "Explore training")}
                 </Link>
@@ -437,7 +437,10 @@ export function LandingPage() {
                           <Clock3 size={14} />
                           {item.duration} min
                         </span>
-                        <Link href={`/dashboard/examiner?mode=${item.id}`} className="text-link">
+                        <Link
+                          href={`/demo/dashboard/examiner?mode=${item.id}`}
+                          className="text-link"
+                        >
                           {t("Conhecer etapa", "Explore this part")}
                         </Link>
                       </div>
@@ -562,7 +565,7 @@ export function LandingPage() {
                 </p>
               </div>
               <Button variant="outline" asChild>
-                <Link href="/dashboard/performance">
+                <Link href="/demo/dashboard/performance">
                   {t("Explorar relatório de exemplo", "Explore sample report")}
                 </Link>
               </Button>
@@ -655,7 +658,7 @@ export function LandingPage() {
               <div>
                 <h3>{t("Plataforma", "Platform")}</h3>
                 <a href="#simulator">{t("Simulador", "Simulator")}</a>
-                <Link href="/dashboard/training">{t("Treinamentos", "Training")}</Link>
+                <Link href="/demo/dashboard/training">{t("Treinamentos", "Training")}</Link>
                 <a href="#plans">{t("Planos", "Plans")}</a>
               </div>
               <div>

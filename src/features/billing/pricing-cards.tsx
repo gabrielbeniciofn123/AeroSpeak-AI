@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/shared/app-link";
 import { Check } from "lucide-react";
 import { plans } from "@/mocks/data";
 import { useApp } from "@/components/providers/app-provider";

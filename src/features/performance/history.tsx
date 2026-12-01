@@ -1,5 +1,6 @@
 "use client";
-import Link from "next/link";
+import { AccountHistory } from "@/features/account/workspace-views";
+import Link from "@/components/shared/app-link";
 import { useEffect, useState } from "react";
 import { Clock3, Download, History, Plane, Search } from "lucide-react";
 import { useApp } from "@/components/providers/app-provider";
@@ -8,7 +9,7 @@ import { Badge, EmptyState, PageHeading } from "@/components/ui/primitives";
 import { downloadFile, formatDate } from "@/lib/utils";
 import { seedRecords, simulations } from "@/mocks/data";
 
-export function SessionHistory() {
+function DemoSessionHistory() {
   const { state, t, hydrated } = useApp();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
@@ -275,4 +276,9 @@ export function SessionHistory() {
       </p>
     </>
   );
+}
+
+export function SessionHistory() {
+  const { mode } = useApp();
+  return mode === "account" ? <AccountHistory /> : <DemoSessionHistory />;
 }

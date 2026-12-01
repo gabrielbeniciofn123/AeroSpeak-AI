@@ -1,14 +1,16 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/shared/app-link";
 import { useState } from "react";
 import { Bookmark, BookOpen, Lightbulb, Play, Search } from "lucide-react";
 import { useApp } from "@/components/providers/app-provider";
 import { Button } from "@/components/ui/button";
 import { Badge, EmptyState, PageHeading } from "@/components/ui/primitives";
-import { questions } from "@/mocks/data";
+import { toast } from "sonner";
+import { questions as demoQuestions } from "@/mocks/data";
 
 export function QuestionBank() {
-  const { state, update, t } = useApp();
+  const { state, mode, workspace, saveQuestion, t } = useApp();
+  const questions = mode === "demo" ? demoQuestions : (workspace?.questions ?? []);
   const [query, setQuery] = useState("");
   const [part, setPart] = useState("all");
   const [difficulty, setDifficulty] = useState("all");
@@ -21,12 +23,12 @@ export function QuestionBank() {
       (!savedOnly || state.savedQuestions.includes(item.id)) &&
       `${item.prompt} ${t(item.topic)}`.toLowerCase().includes(query.toLowerCase()),
   );
-  function toggleSaved(id: string) {
-    update((current) => ({
-      savedQuestions: current.savedQuestions.includes(id)
-        ? current.savedQuestions.filter((value) => value !== id)
-        : [...current.savedQuestions, id],
-    }));
+  async function toggleSaved(id: string) {
+    try {
+      await saveQuestion(id);
+    } catch {
+      toast.error(t("Não foi possível salvar a questão.", "Unable to save the question."));
+    }
   }
   function resetFilters() {
     setQuery("");

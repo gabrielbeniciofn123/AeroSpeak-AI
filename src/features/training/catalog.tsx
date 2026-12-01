@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/shared/app-link";
 import { useState } from "react";
 import {
   AlertTriangle,
@@ -35,7 +35,7 @@ export function SimulationIcon({ name }: { name: Simulation["icon"] }) {
   return <Icon size={22} />;
 }
 export function Catalog({ training = false }: { training?: boolean }) {
-  const { t } = useApp();
+  const { t, mode } = useApp();
   const [filter, setFilter] = useState<"all" | "exam" | "practice">(training ? "exam" : "all");
   const [query, setQuery] = useState("");
   const items = simulations.filter(
@@ -71,15 +71,20 @@ export function Catalog({ training = false }: { training?: boolean }) {
             <p className="eyebrow">FULL FLIGHT EXPERIENCE</p>
             <h2>{t("Simulado completo SDEA", "Full SDEA simulation")}</h2>
             <p>
-              {t(
-                "Percorra as quatro etapas em uma sala de entrevista imersiva e conheça o relatório demonstrativo das seis competências.",
-                "Move through all four parts in an immersive interview room and explore the sample six-competency report.",
-              )}
+              {mode === "account"
+                ? t(
+                    "Pratique as quatro partes com perguntas autorais e registre respostas escritas. A avaliação por IA será integrada em uma próxima fase.",
+                    "Practice all four parts with original questions and save written responses. AI assessment will be integrated in a future phase.",
+                  )
+                : t(
+                    "Percorra as quatro etapas em uma sala de entrevista imersiva e conheça o relatório demonstrativo das seis competências.",
+                    "Move through all four parts in an immersive interview room and explore the sample six-competency report.",
+                  )}
             </p>
             <div className="inline-meta">
               <span>
                 <Clock3 size={14} />
-                35 min
+                {mode === "account" ? t("No seu ritmo", "At your pace") : "35 min"}
               </span>
               <span>
                 <AudioLines size={14} />
@@ -91,7 +96,9 @@ export function Catalog({ training = false }: { training?: boolean }) {
           <Button asChild size="lg">
             <Link href="/dashboard/examiner?mode=complete">
               <Play size={16} />
-              {t("Iniciar simulado", "Start simulation")}
+              {mode === "account"
+                ? t("Iniciar prática guiada", "Start guided practice")
+                : t("Iniciar simulado", "Start simulation")}
             </Link>
           </Button>
         </section>
@@ -144,9 +151,13 @@ export function Catalog({ training = false }: { training?: boolean }) {
             <div className="inline-meta">
               <span>
                 <Clock3 size={14} />
-                {item.duration} min
+                {mode === "account" ? t("No seu ritmo", "At your pace") : `${item.duration} min`}
               </span>
-              <span>{t("Sessão demonstrativa", "Demonstration session")}</span>
+              <span>
+                {mode === "account"
+                  ? t("Prática sem avaliação automática", "Practice without automatic assessment")
+                  : t("Sessão demonstrativa", "Demonstration session")}
+              </span>
             </div>
             <Button variant="outline" asChild>
               <Link

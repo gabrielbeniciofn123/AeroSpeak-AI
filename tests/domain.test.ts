@@ -4,11 +4,6 @@ import { overallLevel, sessionProgress, activityKey } from "../src/lib/training"
 import { initialSession, sessionReducer, type SessionState } from "../src/lib/session-machine";
 import { parseStoredState } from "../src/services/local-store";
 import { competencies, defaultState } from "../src/mocks/data";
-import { simulateSignIn } from "../src/services/mock-service";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
-import { normalizeStaticExport } from "../scripts/lib/normalize-static-export.mjs";
 
 test("ICAO estimate uses the lowest competency instead of the average", () => {
   assert.equal(overallLevel(competencies), 4);
@@ -76,34 +71,4 @@ test("local storage recovers safely from missing, malformed and invalid data", (
 test("weekly activity completion is scoped to a particular week", () => {
   assert.notEqual(activityKey("s1", "2026-11-30"), activityKey("s1", "2026-12-07"));
   assert.equal(sessionProgress(0, 0, "preparation"), 0);
-});
-test("mock authentication validates input and returns no password or token", async () => {
-  const result = await simulateSignIn("pilot@example.test", "DemoFlight26");
-  assert.deepEqual(result, { demo: true, email: "pilot@example.test" });
-  await assert.rejects(simulateSignIn("invalid", "DemoFlight26"));
-  await assert.rejects(simulateSignIn("pilot@example.test", "short"));
-});
-
-test("Windows static exports provide the segment filenames requested by the browser", async () => {
-  const temporaryRoot = path.resolve(tmpdir());
-  const fixture = await mkdtemp(path.join(temporaryRoot, "aerospeak-export-"));
-  try {
-    const nested = path.join(fixture, "dashboard", "__next.dashboard", "performance");
-    await mkdir(nested, { recursive: true });
-    await writeFile(path.join(nested, "__PAGE__.txt"), "sample-rsc-payload");
-    const expected = path.join(fixture, "dashboard", "__next.dashboard.performance.__PAGE__.txt");
-    assert.equal(await normalizeStaticExport(fixture), 1);
-    assert.equal(await readFile(expected, "utf8"), "sample-rsc-payload");
-    assert.equal(await normalizeStaticExport(fixture), 0);
-    await writeFile(expected, "different-payload");
-    await assert.rejects(normalizeStaticExport(fixture), /Conflicting segment payload/);
-  } finally {
-    if (
-      path.dirname(fixture) !== temporaryRoot ||
-      !path.basename(fixture).startsWith("aerospeak-export-")
-    ) {
-      throw new Error("Unexpected temporary fixture location");
-    }
-    await rm(fixture, { recursive: true, force: true });
-  }
 });

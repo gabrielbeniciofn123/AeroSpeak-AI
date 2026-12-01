@@ -1,6 +1,7 @@
 "use client";
+import { AccountOverview } from "@/features/account/workspace-views";
 
-import Link from "next/link";
+import Link from "@/components/shared/app-link";
 import { useState } from "react";
 import {
   Award,
@@ -22,7 +23,7 @@ import { EvolutionChart } from "@/components/charts/training-charts";
 import { competencies, seedRecords, studyActivities } from "@/mocks/data";
 import { overallLevel } from "@/lib/training";
 
-export function Overview() {
+function DemoOverview() {
   const { state, t } = useApp();
   const [range, setRange] = useState<"all" | "month">("all");
   const records = [...state.records, ...seedRecords];
@@ -294,4 +295,9 @@ function VideoIcon() {
       <path d="m15 10 6-3v10l-6-3" />
     </svg>
   );
+}
+
+export function Overview() {
+  const { mode } = useApp();
+  return mode === "account" ? <AccountOverview /> : <DemoOverview />;
 }

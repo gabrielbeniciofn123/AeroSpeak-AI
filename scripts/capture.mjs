@@ -8,8 +8,8 @@ const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
 for (const [name, route] of [
   ["landing", "/"],
-  ["dashboard", "/dashboard/"],
-  ["examiner", "/dashboard/examiner/"],
+  ["dashboard", "/demo/dashboard/"],
+  ["examiner", "/demo/dashboard/examiner/"],
 ]) {
   await page.goto(`http://127.0.0.1:3000${route}`, { waitUntil: "networkidle" });
   await page.screenshot({ path: `artifacts/${name}-desktop.png`, fullPage: name === "dashboard" });

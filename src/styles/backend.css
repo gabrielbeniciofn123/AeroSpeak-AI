@@ -1,0 +1,79 @@
+.configuration-notice {
+  padding: 18px;
+  margin-top: 24px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--blue-soft);
+  color: var(--blue-text);
+}
+.configuration-notice h2 {
+  font-size: 1rem;
+}
+.configuration-notice p {
+  font-size: 0.875rem;
+  line-height: 1.8;
+  margin: 10px 0;
+}
+.configuration-notice a {
+  font-size: 0.875rem;
+  text-decoration: underline;
+  font-weight: 550;
+}
+.account-session-list {
+  display: grid;
+}
+.account-session {
+  display: flex;
+  gap: 20px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 22px 0;
+  border-bottom: 1px solid var(--border);
+}
+.account-session:first-child {
+  padding-top: 0;
+}
+.account-session:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.account-session h2 {
+  font-size: 1rem;
+}
+.account-session p {
+  font-size: 0.875rem;
+  color: var(--muted);
+  margin: 8px 0;
+}
+.account-session > div:last-child {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  flex-shrink: 0;
+}
+.guided-session {
+  max-width: 900px;
+  margin: auto;
+}
+.guided-session h2 {
+  font-size: 1.4rem;
+  line-height: 1.7;
+}
+.guided-session textarea {
+  font-size: 1rem;
+  line-height: 1.9;
+}
+@media (max-width: 620px) {
+  .account-session {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .account-session > div:last-child {
+    justify-content: space-between;
+    width: 100%;
+  }
+  .guided-session h2 {
+    font-size: 1.2rem;
+  }
+}

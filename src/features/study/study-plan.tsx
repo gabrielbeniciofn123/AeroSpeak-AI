@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/shared/app-link";
 import { useState, type FormEvent } from "react";
 import {
   BookOpen,
@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Badge, EmptyState, Field, PageHeading, Progress } from "@/components/ui/primitives";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { studyActivities } from "@/mocks/data";
+import { studyWeek } from "@/lib/study-week";
 import { activityKey } from "@/lib/training";
 import { cn, formatDate } from "@/lib/utils";
 import type { StudyActivity } from "@/types";
@@ -59,38 +60,58 @@ const templates = [
   },
 ];
 export function StudyPlan() {
-  const { state, update, t } = useApp();
+  const {
+    state,
+    mode,
+    t,
+    saveActivity,
+    removeActivity,
+    toggleActivity: persistActivity,
+  } = useApp();
   const [weekOffset, setWeekOffset] = useState(0);
-  const [day, setDay] = useState(1);
+  const [day, setDay] = useState(studyWeek(mode === "demo").day);
+  const [pending, setPending] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [templateIndex, setTemplateIndex] = useState(0);
   const [activityDay, setActivityDay] = useState(1);
   const [duration, setDuration] = useState(15);
-  const monday = new Date("2026-11-30T12:00:00-03:00");
-  monday.setUTCDate(monday.getUTCDate() + weekOffset * 7);
+  const { monday } = studyWeek(mode === "demo", weekOffset);
   const days = Array.from({ length: 7 }, (_, i) => {
     const date = new Date(monday);
     date.setUTCDate(date.getUTCDate() + i);
     return date;
   });
   const weekKey = monday.toISOString().slice(0, 10);
-  const activities = [...studyActivities, ...state.addedActivities];
+  const activities = [...(mode === "demo" ? studyActivities : []), ...state.addedActivities];
   const done = (activity: StudyActivity) =>
     state.completedActivities.includes(activityKey(activity.id, weekKey));
   const completedMinutes = activities.filter(done).reduce((sum, item) => sum + item.duration, 0);
   const plannedMinutes = activities.reduce((sum, item) => sum + item.duration, 0);
   const dailyActivities = activities.filter((item) => item.day === day);
   const weeklyGoal = state.profile.weeklyHours * 60;
-  function toggleActivity(activity: StudyActivity) {
-    const key = activityKey(activity.id, weekKey);
-    update((current) => ({
-      completedActivities: current.completedActivities.includes(key)
-        ? current.completedActivities.filter((value) => value !== key)
-        : [...current.completedActivities, key],
-    }));
+  async function toggleActivity(activity: StudyActivity) {
+    setPending(true);
+    try {
+      await persistActivity(activity.id, weekKey);
+    } catch {
+      toast.error(t("Não foi possível salvar o progresso.", "Unable to save progress."));
+    } finally {
+      setPending(false);
+    }
   }
-  function addActivity(event: FormEvent) {
+  async function removeAddedActivity(id: string) {
+    setPending(true);
+    try {
+      await removeActivity(id);
+    } catch {
+      toast.error(t("Não foi possível remover a atividade.", "Unable to remove activity."));
+    } finally {
+      setPending(false);
+    }
+  }
+  async function addActivity(event: FormEvent) {
     event.preventDefault();
+    setPending(true);
     const template = templates[templateIndex];
     const activity: StudyActivity = {
       id: crypto.randomUUID(),
@@ -100,12 +121,16 @@ export function StudyPlan() {
       duration,
       href: categories[template.category].href,
     };
-    update((current) => ({ addedActivities: [...current.addedActivities, activity] }));
-    setAddOpen(false);
-    setDay(activityDay);
-    toast.success(
-      t("Atividade adicionada à sua rotina semanal.", "Activity added to your weekly routine."),
-    );
+    try {
+      await saveActivity(activity);
+      setAddOpen(false);
+      setDay(activityDay);
+      toast.success(t("Atividade adicionada ao seu plano.", "Activity added to your plan."));
+    } catch {
+      toast.error(t("Não foi possível adicionar a atividade.", "Unable to add activity."));
+    } finally {
+      setPending(false);
+    }
   }
   return (
     <>
@@ -157,8 +182,12 @@ export function StudyPlan() {
             <p>
               {plannedMinutes} min{" "}
               {t(
-                "planejados na rotina · atividades demonstrativas",
-                "planned in your routine · sample activities",
+                mode === "demo"
+                  ? "planejados na rotina · atividades demonstrativas"
+                  : "planejados na sua rotina",
+                mode === "demo"
+                  ? "planned in your routine · sample activities"
+                  : "planned in your routine",
               )}
             </p>
           </div>
@@ -191,7 +220,7 @@ export function StudyPlan() {
                 size="sm"
                 onClick={() => {
                   setWeekOffset(0);
-                  setDay(1);
+                  setDay(studyWeek(mode === "demo").day);
                 }}
               >
                 {t("Hoje", "Today")}
@@ -216,7 +245,7 @@ export function StudyPlan() {
                   className={cn(
                     "calendar-day",
                     day === i && "selected",
-                    weekOffset === 0 && i === 1 && "today",
+                    weekOffset === 0 && i === studyWeek(mode === "demo").day && "today",
                   )}
                   key={date.toISOString()}
                   onClick={() => setDay(i)}
@@ -271,7 +300,8 @@ export function StudyPlan() {
                       className="activity-check"
                       aria-label={`${done(activity) ? t("Marcar como pendente", "Mark incomplete") : t("Marcar como concluída", "Mark complete")}: ${t(activity.title)}`}
                       aria-pressed={done(activity)}
-                      onClick={() => toggleActivity(activity)}
+                      disabled={pending}
+                      onClick={() => void toggleActivity(activity)}
                     >
                       {done(activity) && <Check size={15} />}
                     </button>
@@ -294,13 +324,7 @@ export function StudyPlan() {
                         variant="ghost"
                         size="icon"
                         aria-label={t("Remover atividade adicionada", "Remove added activity")}
-                        onClick={() =>
-                          update((current) => ({
-                            addedActivities: current.addedActivities.filter(
-                              (item) => item.id !== activity.id,
-                            ),
-                          }))
-                        }
+                        onClick={() => void removeAddedActivity(activity.id)}
                       >
                         <X size={15} />
                       </Button>
@@ -445,7 +469,9 @@ export function StudyPlan() {
               <Button variant="outline" type="button" onClick={() => setAddOpen(false)}>
                 {t("Cancelar", "Cancel")}
               </Button>
-              <Button type="submit">{t("Adicionar ao plano", "Add to plan")}</Button>
+              <Button type="submit" disabled={pending}>
+                {t("Adicionar ao plano", "Add to plan")}
+              </Button>
             </div>
           </form>
         </DialogContent>

@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="pt-BR">
+  <body>
+    <h1>Confirme seu e-mail no AeroSpeak AI</h1>
+    <p>Para concluir o cadastro, confirme este endereço de e-mail.</p>
+    <p>
+      <a
+        href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=email&amp;next=/onboarding"
+        >Confirmar meu e-mail</a
+      >
+    </p>
+    <p>Se você não solicitou uma conta, ignore esta mensagem.</p>
+  </body>
+</html>

@@ -1,7 +1,8 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import Link from "@/components/shared/app-link";
+import { usePathname } from "next/navigation";
+import { useAppRouter as useRouter } from "@/components/shared/app-link";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   Bell,
@@ -16,6 +17,8 @@ import {
   Check,
   Command,
 } from "lucide-react";
+import { signOutAction } from "@/app/actions/auth";
+import { toast } from "sonner";
 import { useApp } from "@/components/providers/app-provider";
 import { Logo } from "@/components/shared/logo";
 import { LanguageToggle, ThemeToggle } from "@/components/shared/preferences";
@@ -28,14 +31,29 @@ import { plans } from "@/mocks/data";
 import { cn, initials } from "@/lib/utils";
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { state, update, t, storageAvailable } = useApp();
-  const pathname = usePathname();
+  const { state, update, t, storageAvailable, mode, workspace } = useApp();
+  const pathname = usePathname().replace(/^\/demo(?=\/)/, "");
   const router = useRouter();
   const [isMobile, setIsMobile] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [notificationOpen, setNotificationOpen] = useState(false);
   const [query, setQuery] = useState("");
+  async function leave() {
+    if (mode === "demo") {
+      update({ signedIn: false });
+      router.push("/");
+      return;
+    }
+    const result = await signOutAction();
+    if (result.ok) {
+      router.replace("/login");
+      router.refresh();
+    } else
+      toast.error(
+        t("Não foi possível encerrar a sessão. Tente novamente.", "Unable to sign out. Try again."),
+      );
+  }
   const current =
     navigation.find((item) => item.href === pathname.replace(/\/$/, "")) ?? navigation[0];
   useEffect(() => {
@@ -126,7 +144,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                   >
                     <Icon size={19} />
                     <span>{t(label)}</span>
-                    {href === "/dashboard/examiner" && <small className="nav-new">DEMO</small>}
+                    {href === "/dashboard/examiner" && (
+                      <small className="nav-new">{mode === "demo" ? "DEMO" : "GUIDED"}</small>
+                    )}
                   </Link>
                 ))}
             </div>
@@ -137,21 +157,32 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Sparkles size={19} />
           </span>
           <p>
-            <b>{plans.find((plan) => plan.id === state.plan)?.name}</b>
+            <b>
+              {mode === "demo"
+                ? plans.find((plan) => plan.id === state.plan)?.name
+                : workspace?.subscription?.status === "active"
+                  ? workspace.subscription.plan_id
+                  : t("Conta pessoal", "Personal account")}
+            </b>
             <small>{t("Conheça seus próximos horizontes.", "Explore your next horizons.")}</small>
           </p>
           <Link href="/dashboard/subscription">{t("Explorar planos", "Explore plans")}</Link>
         </div>
         <div className="sidebar-bottom">
           <button
-            onClick={() => {
-              update({ signedIn: false });
-              router.push("/");
-            }}
-            title={t("Sair da demonstração", "Leave demo")}
+            onClick={() => void leave()}
+            title={
+              mode === "demo"
+                ? t("Sair da demonstração", "Leave demo")
+                : t("Sair da conta", "Sign out")
+            }
           >
             <LogOut size={18} />
-            <span>{t("Sair da demonstração", "Leave demo")}</span>
+            <span>
+              {mode === "demo"
+                ? t("Sair da demonstração", "Leave demo")
+                : t("Sair da conta", "Sign out")}
+            </span>
           </button>
           <button
             className="collapse-button"
@@ -216,8 +247,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           {!storageAvailable && (
             <p className="storage-warning" role="status">
               {t(
-                "O armazenamento local está indisponível. As alterações valerão apenas nesta sessão.",
-                "Local storage is unavailable. Changes will last for this session only.",
+                mode === "account"
+                  ? "O armazenamento local está indisponível. Seus dados pessoais continuam vinculados à sua conta."
+                  : "O armazenamento local está indisponível. As alterações valerão apenas nesta sessão.",
+                mode === "account"
+                  ? "Local storage is unavailable. Your personal data remains linked to your account."
+                  : "Local storage is unavailable. Changes will last for this session only.",
               )}
             </p>
           )}
@@ -277,8 +312,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         <DialogContent
           title={t("Seu radar de atividades", "Your activity radar")}
           description={t(
-            "Sugestões demonstrativas para sua próxima sessão.",
-            "Sample suggestions for your next session.",
+            mode === "demo"
+              ? "Sugestões demonstrativas para sua próxima sessão."
+              : "Organize sua próxima sessão de estudo.",
+            mode === "demo"
+              ? "Sample suggestions for your next session."
+              : "Organize your next study session.",
           )}
         >
           {state.notifications ? (
@@ -305,7 +344,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <Check size={20} />
                 </span>
                 <div>
-                  <h3>{t("Relatório de exemplo disponível", "Sample report available")}</h3>
+                  <h3>
+                    {mode === "demo"
+                      ? t("Relatório de exemplo disponível", "Sample report available")
+                      : t("Seus registros de aprendizagem", "Your learning records")}
+                  </h3>
                   <p>
                     {t("Explore as seis competências ICAO.", "Explore the six ICAO competencies.")}
                   </p>

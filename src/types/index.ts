@@ -58,9 +58,9 @@ export interface TrainingRecord {
   date: string;
   mode: SimulationId;
   duration: number;
-  level: IcaoLevel;
-  status: "completed" | "partial";
-  demo: true;
+  level: IcaoLevel | null;
+  status: "in_progress" | "completed" | "partial";
+  demo: boolean;
 }
 export interface StudyActivity {
   id: string;
@@ -92,4 +92,13 @@ export interface AppState {
   plan: PlanId;
   billingAnnual: boolean;
   notifications: boolean;
+}
+export type AppMode = "public" | "demo" | "account";
+export interface WorkspaceData {
+  state: AppState;
+  userId: string;
+  questions: Question[];
+  evaluations: import("./database").EvaluationRow[];
+  scores: import("./database").ScoreRow[];
+  subscription: import("./database").SubscriptionRow | null;
 }

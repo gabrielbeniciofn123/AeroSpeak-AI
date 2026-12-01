@@ -1,6 +1,8 @@
 import type { Competency, PlanId, Profile, SimulationId, TrainingRecord } from "@/types";
 
-// Future adapters implement these contracts; the interface currently uses browser-local mocks.
+// Extension points for future providers. Real email/password auth is implemented
+// in app/actions/auth.ts with the server-only official Supabase SDK.
+// A future Google OAuth adapter must use the same PKCE callback and verified DAL.
 export interface AuthGateway {
   signIn(email: string, password: string): Promise<Profile>;
   signOut(): Promise<void>;

@@ -1,6 +1,7 @@
 "use client";
+import { GuidedPractice } from "@/features/account/guided-practice";
 
-import Link from "next/link";
+import Link from "@/components/shared/app-link";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
   AudioLines,
@@ -67,7 +68,7 @@ function getPrompts(mode: SimulationId) {
   return interviewPrompts;
 }
 
-export function InterviewRoom() {
+function DemoInterviewRoom() {
   const { state, update, t } = useApp();
   const [mode, setMode] = useState<SimulationId>("complete");
   const prompts = useMemo(() => getPrompts(mode), [mode]);
@@ -746,4 +747,9 @@ export function InterviewRoom() {
       </Dialog>
     </>
   );
+}
+
+export function InterviewRoom() {
+  const { mode } = useApp();
+  return mode === "account" ? <GuidedPractice /> : <DemoInterviewRoom />;
 }

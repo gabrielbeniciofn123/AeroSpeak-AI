@@ -1,4 +1,5 @@
 "use client";
+import { AccountSubscription } from "@/features/account/workspace-views";
 
 import { useState } from "react";
 import { Check, CreditCard, FlaskConical, ShieldCheck } from "lucide-react";
@@ -11,7 +12,7 @@ import { BillingToggle, PricingCards } from "@/features/billing/pricing-cards";
 import { plans } from "@/mocks/data";
 import type { PlanId } from "@/types";
 
-export function Subscription() {
+function DemoSubscription() {
   const { state, update, t } = useApp();
   const [pending, setPending] = useState<PlanId | null>(null);
   const current = plans.find((plan) => plan.id === state.plan) ?? plans[1];
@@ -148,4 +149,9 @@ export function Subscription() {
       </Dialog>
     </>
   );
+}
+
+export function Subscription() {
+  const { mode } = useApp();
+  return mode === "account" ? <AccountSubscription /> : <DemoSubscription />;
 }

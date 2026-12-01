@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useAppRouter as useRouter } from "@/components/shared/app-link";
 import { Check, Plane, UserRound, GraduationCap, Globe2, BriefcaseBusiness } from "lucide-react";
 import { toast } from "sonner";
 import { useApp } from "@/components/providers/app-provider";
@@ -13,7 +13,7 @@ import { mockDelay } from "@/services/mock-service";
 import type { IcaoLevel, Profile } from "@/types";
 
 export function Onboarding() {
-  const { state, update, t, hydrated } = useApp();
+  const { state, saveProfile, t, hydrated, mode } = useApp();
   const [draft, setDraft] = useState<Profile>(state.profile);
   const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -30,10 +30,22 @@ export function Onboarding() {
       return;
     }
     setLoading(true);
-    await mockDelay(500);
-    update({ profile: { ...draft, onboarded: true }, signedIn: true });
-    toast.success(t("Seu plano de voo está pronto.", "Your flight plan is ready."));
-    router.push("/dashboard");
+    try {
+      if (mode === "demo") await mockDelay(300);
+      await saveProfile({ ...draft, onboarded: true });
+      toast.success(t("Seu plano de voo está pronto.", "Your flight plan is ready."));
+      router.push("/dashboard");
+      router.refresh();
+    } catch {
+      toast.error(
+        t(
+          "Não foi possível salvar seu perfil. Tente novamente.",
+          "Unable to save your profile. Try again.",
+        ),
+      );
+    } finally {
+      setLoading(false);
+    }
   }
   return (
     <div className="onboarding">
@@ -236,8 +248,12 @@ export function Onboarding() {
                   <Check size={18} />
                   <p>
                     {t(
-                      "Seu perfil e suas preferências serão salvos apenas neste navegador. Este é um plano demonstrativo.",
-                      "Your profile and preferences will be saved only in this browser. This is a sample plan.",
+                      mode === "demo"
+                        ? "Seu perfil e suas preferências serão salvos apenas neste navegador. Este é um plano demonstrativo."
+                        : "Seu perfil e suas preferências serão salvos na sua conta.",
+                      mode === "demo"
+                        ? "Your profile and preferences will be saved only in this browser. This is a sample plan."
+                        : "Your profile and preferences will be saved to your account.",
                     )}
                   </p>
                 </div>

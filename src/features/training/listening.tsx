@@ -20,7 +20,7 @@ import { useBrowserSpeech } from "@/hooks/use-browser-speech";
 import { cn } from "@/lib/utils";
 
 export function Listening() {
-  const { state, update, t } = useApp();
+  const { state, update, t, mode } = useApp();
   const [trackIndex, setTrackIndex] = useState(0);
   const [speed, setSpeed] = useState(1);
   const [showTranscript, setShowTranscript] = useState(false);
@@ -37,7 +37,7 @@ export function Listening() {
   }
   function checkAnswer() {
     setChecked(true);
-    if (answer === track.correct)
+    if (answer === track.correct && mode === "demo")
       update((current) => ({
         completedActivities: [
           ...new Set([...current.completedActivities, `listening:${track.id}`]),

@@ -1,79 +1,48 @@
 "use client";
-
-import Link from "next/link";
+import Link from "@/components/shared/app-link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { Check, Eye, EyeOff, LockKeyhole, Mail, Plane } from "lucide-react";
-import { toast } from "sonner";
+import { Check, Eye, EyeOff, LockKeyhole, Mail, Plane, ShieldCheck } from "lucide-react";
 import { useApp } from "@/components/providers/app-provider";
 import { Logo } from "@/components/shared/logo";
 import { LanguageToggle, ThemeToggle } from "@/components/shared/preferences";
-import { DemoNotice } from "@/components/shared/demo-notice";
 import { Button } from "@/components/ui/button";
 import { Field, Spinner } from "@/components/ui/primitives";
-import { mockDelay, simulateSignIn } from "@/services/mock-service";
-import type { PlanId } from "@/types";
-
+import {
+  requestPasswordResetAction,
+  resendConfirmationAction,
+  signInAction,
+  signUpAction,
+  updatePasswordAction,
+} from "@/app/actions/auth";
+import { authMessages } from "./messages";
 type AuthMode = "login" | "signup" | "forgot" | "reset";
-
-function PasswordInput({
-  id,
-  value,
-  onChange,
-  autoComplete,
+export function AuthScreen({
+  mode,
+  configured = false,
+  canReset = false,
 }: {
-  id: string;
-  value: string;
-  onChange: (value: string) => void;
-  autoComplete: "new-password" | "current-password";
+  mode: AuthMode;
+  configured?: boolean;
+  canReset?: boolean;
 }) {
   const { t } = useApp();
-  const [visible, setVisible] = useState(false);
-  return (
-    <div className="password-wrap">
-      <input
-        id={id}
-        className="input"
-        type={visible ? "text" : "password"}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        minLength={8}
-        maxLength={128}
-        required
-        autoComplete={autoComplete}
-        placeholder={t("Pelo menos 8 caracteres", "At least 8 characters")}
-      />
-      <button
-        className="icon-button"
-        type="button"
-        onClick={() => setVisible(!visible)}
-        aria-label={
-          visible ? t("Ocultar senha", "Hide password") : t("Mostrar senha", "Show password")
-        }
-      >
-        {visible ? <EyeOff size={17} /> : <Eye size={17} />}
-      </button>
-    </div>
-  );
-}
-
-export function AuthScreen({ mode }: { mode: AuthMode }) {
-  const { update, t } = useApp();
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [visible, setVisible] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
+  const [next, setNext] = useState("/dashboard");
   useEffect(() => {
-    if (mode !== "signup") return;
-    const plan = new URLSearchParams(window.location.search).get("plan");
-    if (plan && ["essentials", "professional", "command"].includes(plan))
-      update({ plan: plan as PlanId });
-  }, [mode, update]);
+    const query = new URLSearchParams(window.location.search);
+    setNext(query.get("next") ?? "/dashboard");
+    if (query.get("error")) setError("confirmation_failed");
+  }, []);
   const titles = {
     login: t("Bem-vindo de volta.", "Welcome back."),
     signup: t("Seu próximo capítulo começa aqui.", "Your next chapter starts here."),
@@ -82,74 +51,106 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
   };
   const descriptions = {
     login: t(
-      "Entre na demonstração e continue sua preparação.",
-      "Enter the demo and continue your preparation.",
+      "Entre na sua conta e continue sua preparação.",
+      "Sign in to your account and continue your preparation.",
     ),
     signup: t(
-      "Crie um perfil demonstrativo e conheça uma nova forma de se preparar.",
-      "Create a demo profile and discover a new way to prepare.",
+      "Crie sua conta pessoal e prepare seu plano de estudos.",
+      "Create your personal account and prepare your study plan.",
     ),
     forgot: t(
-      "Informe seu e-mail para experimentar o fluxo de recuperação.",
-      "Enter your email to try the recovery flow.",
+      "Receba instruções para recuperar o acesso à sua conta.",
+      "Receive instructions to recover access to your account.",
     ),
     reset: t(
-      "Experimente a interface de redefinição. Nenhuma senha real será alterada.",
-      "Try the reset interface. No real password will be changed.",
+      "Escolha uma senha forte para proteger sua conta.",
+      "Choose a strong password to protect your account.",
     ),
   };
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
     setError("");
-    if ((mode === "reset" || mode === "signup") && password !== confirmPassword) {
-      setError(t("As senhas precisam ser iguais.", "Passwords must match."));
+    if (!configured) {
+      setError("backend_not_configured");
       return;
     }
-    if (mode === "signup" && !name.trim()) {
-      setError(t("Informe seu nome.", "Enter your name."));
+    if ((mode === "signup" || mode === "reset") && password !== confirmation) {
+      setError("password-mismatch");
       return;
     }
     setLoading(true);
     try {
-      if (mode === "login" || mode === "signup") {
-        await simulateSignIn(email, password);
-        update((current) => ({
-          signedIn: true,
-          profile: {
-            ...current.profile,
-            email,
-            name:
-              mode === "signup"
-                ? name.trim()
-                : current.profile.email === email
-                  ? current.profile.name
-                  : email.split("@")[0].replace(/[._-]/g, " "),
-          },
-        }));
-        toast.success(
-          t(
-            "Perfil demonstrativo pronto. Bons treinos!",
-            "Demo profile ready. Enjoy your training!",
-          ),
-        );
-        router.push(mode === "signup" ? "/onboarding" : "/dashboard");
-      } else {
-        await mockDelay();
-        setPassword("");
-        setConfirmPassword("");
-        setSuccess(true);
+      const result =
+        mode === "login"
+          ? await signInAction({ email, password }, next)
+          : mode === "signup"
+            ? await signUpAction({ name, email, password, confirmPassword: confirmation, accepted })
+            : mode === "forgot"
+              ? await requestPasswordResetAction(email)
+              : await updatePasswordAction({ password, confirmPassword: confirmation });
+      if (!result.ok) {
+        setError(result.error);
+        return;
       }
+      setPassword("");
+      setConfirmation("");
+      if (mode === "login") {
+        router.replace(result.next ?? "/dashboard");
+        router.refresh();
+      } else setSuccess(true);
     } catch {
-      setError(
-        t(
-          "Confira o e-mail e use uma senha com pelo menos 8 caracteres.",
-          "Check the email and use a password of at least 8 characters.",
-        ),
-      );
+      setError("service_unavailable");
     } finally {
       setLoading(false);
     }
   }
+  async function resend() {
+    setLoading(true);
+    setError("");
+    try {
+      const result = await resendConfirmationAction(email);
+      if (result.ok) setSuccess(true);
+      else setError(result.error);
+    } catch {
+      setError("service_unavailable");
+    } finally {
+      setLoading(false);
+    }
+  }
+  const passwordField = (id: string, label: string, isConfirmation = false) => (
+    <Field label={label} htmlFor={id}>
+      <div className="password-wrap">
+        <input
+          id={id}
+          className="input"
+          type={visible ? "text" : "password"}
+          autoComplete={mode === "login" ? "current-password" : "new-password"}
+          minLength={mode === "login" ? 1 : 12}
+          maxLength={128}
+          required
+          value={isConfirmation ? confirmation : password}
+          onChange={(e) =>
+            isConfirmation ? setConfirmation(e.target.value) : setPassword(e.target.value)
+          }
+          placeholder={
+            mode === "login"
+              ? t("Sua senha", "Your password")
+              : t("12+ caracteres, letras e números", "12+ characters, letters and numbers")
+          }
+        />
+        <button
+          type="button"
+          className="icon-button"
+          aria-label={
+            visible ? t("Ocultar senha", "Hide password") : t("Mostrar senha", "Show password")
+          }
+          onClick={() => setVisible(!visible)}
+        >
+          {visible ? <EyeOff size={17} /> : <Eye size={17} />}
+        </button>
+      </div>
+    </Field>
+  );
   return (
     <div className="auth-shell">
       <aside className="auth-visual">
@@ -184,101 +185,91 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
           <ThemeToggle />
         </div>
         <main id="main-content" className="auth-form-wrap">
-          <DemoNotice compact />
+          <div className="inline-meta text-blue">
+            <ShieldCheck size={16} />
+            {t("Sua conta pessoal", "Your personal account")}
+          </div>
+          {!configured && (
+            <div className="configuration-notice" role="status">
+              <h2>{t("Acesso em preparação", "Access being prepared")}</h2>
+              <p>{t(authMessages.backend_not_configured)}</p>
+              <Link href="/demo/dashboard">
+                {t("Explorar a demonstração separada", "Explore the separate demonstration")}
+              </Link>
+            </div>
+          )}
           {success ? (
             <div className="success-panel mt-8">
               <span className="icon-tile green">
-                {mode === "forgot" ? <Mail size={25} /> : <Check size={25} />}
+                {mode === "reset" ? <Check size={25} /> : <Mail size={25} />}
               </span>
               <h1>
-                {mode === "forgot"
-                  ? t("Fluxo de recuperação simulado.", "Recovery flow simulated.")
-                  : t("Redefinição demonstrativa concluída.", "Demo reset complete.")}
+                {mode === "reset"
+                  ? t("Senha atualizada.", "Password updated.")
+                  : t("Confira seu e-mail.", "Check your email.")}
               </h1>
               <p>
-                {mode === "forgot"
+                {mode === "reset"
                   ? t(
-                      `Em uma versão conectada, um link seria enviado para ${email}. Nesta demonstração, nenhum e-mail foi enviado.`,
-                      `In a connected version, a link would be sent to ${email}. No email was sent in this demonstration.`,
+                      "Sua senha foi alterada. Entre novamente para continuar.",
+                      "Your password was changed. Sign in again to continue.",
                     )
                   : t(
-                      "Nenhuma credencial real foi alterada ou armazenada. Você já pode voltar à demonstração de login.",
-                      "No real credential was changed or stored. You can return to the login demonstration.",
+                      "Se o endereço puder receber esta solicitação, você receberá um link. Confira também o spam. Use o link recebido para continuar.",
+                      "If this address is eligible for this request, you will receive a link. Check spam too. Use the link you receive to continue.",
                     )}
               </p>
               <Button asChild>
-                <Link href={mode === "forgot" ? "/reset-password" : "/login"}>
-                  {mode === "forgot"
-                    ? t("Testar redefinição de senha", "Try password reset")
-                    : t("Voltar para o login", "Return to login")}
-                </Link>
+                <Link href="/login">{t("Voltar para o login", "Return to login")}</Link>
               </Button>
             </div>
           ) : (
             <>
               <h1>{titles[mode]}</h1>
               <p>{descriptions[mode]}</p>
+              {mode === "reset" && configured && !canReset && (
+                <p className="storage-warning">{t(authMessages.recovery_required)}</p>
+              )}
               <form className="form-stack" onSubmit={submit}>
                 {mode === "signup" && (
                   <Field label={t("Nome completo", "Full name")} htmlFor="full-name">
                     <input
-                      id="full-name"
                       className="input"
+                      id="full-name"
                       autoComplete="name"
                       value={name}
-                      onChange={(event) => setName(event.target.value)}
+                      onChange={(e) => setName(e.target.value)}
                       required
+                      minLength={2}
                       maxLength={80}
-                      placeholder={t("Como podemos chamar você?", "What should we call you?")}
                     />
                   </Field>
                 )}
                 {mode !== "reset" && (
                   <Field label={t("E-mail", "Email")} htmlFor="email">
                     <input
-                      id="email"
                       className="input"
+                      id="email"
                       type="email"
                       autoComplete="email"
                       value={email}
-                      onChange={(event) => setEmail(event.target.value)}
+                      onChange={(e) => setEmail(e.target.value)}
                       required
                       maxLength={200}
                       placeholder="pilot@example.com"
                     />
                   </Field>
                 )}
-                {mode !== "forgot" && (
-                  <Field
-                    label={
-                      mode === "reset" ? t("Nova senha", "New password") : t("Senha", "Password")
-                    }
-                    htmlFor="password"
-                  >
-                    <PasswordInput
-                      id="password"
-                      value={password}
-                      onChange={setPassword}
-                      autoComplete={mode === "login" ? "current-password" : "new-password"}
-                    />
-                  </Field>
-                )}
-                {(mode === "signup" || mode === "reset") && (
-                  <Field
-                    label={t("Confirmar senha", "Confirm password")}
-                    htmlFor="confirm-password"
-                  >
-                    <PasswordInput
-                      id="confirm-password"
-                      value={confirmPassword}
-                      onChange={setConfirmPassword}
-                      autoComplete="new-password"
-                    />
-                  </Field>
-                )}
+                {mode !== "forgot" &&
+                  passwordField(
+                    "password",
+                    mode === "reset" ? t("Nova senha", "New password") : t("Senha", "Password"),
+                  )}
+                {(mode === "signup" || mode === "reset") &&
+                  passwordField("confirm-password", t("Confirmar senha", "Confirm password"), true)}
                 {mode === "login" && (
                   <div className="auth-inline">
-                    <span className="muted">{t("Acesso simulado", "Simulated access")}</span>
+                    <span className="muted">{t("Sessão protegida", "Protected session")}</span>
                     <Link href="/forgot-password" className="text-link">
                       {t("Esqueceu a senha?", "Forgot password?")}
                     </Link>
@@ -288,15 +279,12 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
                   <label className="auth-check">
                     <input
                       type="checkbox"
-                      checked={accepted}
-                      onChange={(event) => setAccepted(event.target.checked)}
                       required
+                      checked={accepted}
+                      onChange={(e) => setAccepted(e.target.checked)}
                     />
                     <span>
-                      {t(
-                        "Entendo que esta é uma demonstração e li os",
-                        "I understand this is a demonstration and have read the",
-                      )}{" "}
+                      {t("Li e aceito os", "I have read and accept the")}{" "}
                       <Link href="/terms">{t("termos de uso", "terms of use")}</Link>{" "}
                       {t("e a", "and")}{" "}
                       <Link href="/privacy">{t("política de privacidade", "privacy policy")}</Link>.
@@ -305,10 +293,16 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
                 )}
                 {error && (
                   <p className="field-error" role="alert">
-                    {error}
+                    {error === "password-mismatch"
+                      ? t("As senhas precisam ser iguais.", "Passwords must match.")
+                      : t(authMessages[error] ?? authMessages.service_unavailable)}
                   </p>
                 )}
-                <Button type="submit" size="lg" disabled={loading}>
+                <Button
+                  type="submit"
+                  size="lg"
+                  disabled={loading || !configured || (mode === "reset" && !canReset)}
+                >
                   {loading ? (
                     <Spinner />
                   ) : mode === "forgot" ? (
@@ -317,23 +311,33 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
                     <LockKeyhole size={17} />
                   ) : null}
                   {loading
-                    ? t("Preparando sua rota…", "Preparing your route…")
+                    ? t("Aguarde…", "Please wait…")
                     : mode === "login"
-                      ? t("Entrar na demonstração", "Enter demonstration")
+                      ? t("Entrar na minha conta", "Sign in to my account")
                       : mode === "signup"
-                        ? t("Criar perfil demonstrativo", "Create demo profile")
+                        ? t("Criar minha conta", "Create my account")
                         : mode === "forgot"
-                          ? t("Simular recuperação", "Simulate recovery")
-                          : t("Simular nova senha", "Simulate new password")}
+                          ? t("Enviar link de recuperação", "Send recovery link")
+                          : t("Atualizar senha", "Update password")}
                 </Button>
+                {mode === "login" && configured && email && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={loading}
+                    onClick={() => void resend()}
+                  >
+                    {t("Reenviar confirmação de e-mail", "Resend email confirmation")}
+                  </Button>
+                )}
               </form>
               {mode === "login" && (
                 <>
                   <div className="auth-divider">{t("CONHEÇA PRIMEIRO", "TAKE A LOOK FIRST")}</div>
-                  <Button variant="outline" asChild className="w-full">
-                    <Link href="/dashboard">
+                  <Button asChild variant="outline" className="w-full">
+                    <Link href="/demo/dashboard">
                       <Plane size={16} />
-                      {t("Explorar sem cadastro", "Explore without signing up")}
+                      {t("Explorar demonstração sem conta", "Explore demo without an account")}
                     </Link>
                   </Button>
                 </>
@@ -341,26 +345,18 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
               <p className="auth-bottom">
                 {mode === "login" ? (
                   <>
-                    {t("Ainda não tem um perfil?", "Don't have a profile?")}{" "}
+                    {t("Ainda não tem uma conta?", "Don't have an account?")}{" "}
                     <Link href="/signup">{t("Comece aqui", "Start here")}</Link>
                   </>
                 ) : mode === "signup" ? (
                   <>
-                    {t("Já tem um perfil?", "Already have a profile?")}{" "}
+                    {t("Já tem uma conta?", "Already have an account?")}{" "}
                     <Link href="/login">{t("Entrar", "Log in")}</Link>
                   </>
                 ) : (
                   <Link href="/login">{t("Voltar para o login", "Return to login")}</Link>
                 )}
               </p>
-              {(mode === "login" || mode === "signup") && (
-                <p className="field-hint text-center mt-5">
-                  {t(
-                    "Use dados fictícios. Qualquer e-mail válido e senha de 8+ caracteres funcionam. Senhas não são armazenadas.",
-                    "Use fictional details. Any valid email and 8+ character password work. Passwords are not stored.",
-                  )}
-                </p>
-              )}
             </>
           )}
         </main>

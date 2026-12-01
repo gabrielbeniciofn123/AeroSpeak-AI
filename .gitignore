@@ -10,3 +10,13 @@ test-results/
 artifacts/
 *.log
 .openai/*.local.json
+.supabase/
+supabase/.branches/
+supabase/.temp/
+.local-tools/
+.local-state/
+.dev.vars*
+*.pem
+*.key
+*.p12
+*.pfx

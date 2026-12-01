@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useAppRouter as useRouter } from "@/components/shared/app-link";
 import { Check, Database, Headphones, Monitor, Save, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useApp } from "@/components/providers/app-provider";
@@ -10,11 +10,21 @@ import { Field, PageHeading, Spinner } from "@/components/ui/primitives";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { AudioSetup } from "@/components/shared/audio-setup";
 import { initials } from "@/lib/utils";
+import { DeleteAccount } from "./delete-account";
 import { mockDelay } from "@/services/mock-service";
 import type { IcaoLevel, Locale } from "@/types";
 
 export function Settings() {
-  const { state, update, t, reset, hydrated, storageAvailable } = useApp();
+  const {
+    state,
+    update,
+    t,
+    reset,
+    hydrated,
+    storageAvailable,
+    mode,
+    saveProfile: persistProfile,
+  } = useApp();
   const [draft, setDraft] = useState(state.profile);
   const [saving, setSaving] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
@@ -30,10 +40,24 @@ export function Settings() {
       return;
     }
     setSaving(true);
-    await mockDelay(450);
-    update({ profile: { ...draft, name: draft.name.trim() } });
-    setSaving(false);
-    toast.success(t("Perfil salvo neste navegador.", "Profile saved in this browser."));
+    try {
+      if (mode === "demo") await mockDelay(250);
+      await persistProfile({ ...draft, name: draft.name.trim() });
+      toast.success(
+        mode === "demo"
+          ? t("Perfil salvo neste navegador.", "Profile saved in this browser.")
+          : t("Perfil salvo na sua conta.", "Profile saved to your account."),
+      );
+    } catch {
+      toast.error(
+        t(
+          "Não foi possível salvar seu perfil. Tente novamente.",
+          "Unable to save your profile. Try again.",
+        ),
+      );
+    } finally {
+      setSaving(false);
+    }
   }
   return (
     <>
@@ -52,7 +76,12 @@ export function Settings() {
             <div>
               <h2>{t("Perfil do piloto", "Pilot profile")}</h2>
               <p>
-                {t("Dados demonstrativos, salvos localmente.", "Demo information, saved locally.")}
+                {mode === "demo"
+                  ? t(
+                      "Dados demonstrativos, salvos localmente.",
+                      "Demo information, saved locally.",
+                    )
+                  : t("Perfil e objetivos da sua conta.", "Your account profile and goals.")}
               </p>
             </div>
           </div>
@@ -72,13 +101,18 @@ export function Settings() {
               label={t("E-mail", "Email")}
               htmlFor="profile-email"
               hint={t(
-                "Este endereço não recebe mensagens da demonstração.",
-                "This address receives no messages from the demonstration.",
+                mode === "demo"
+                  ? "Este endereço não recebe mensagens da demonstração."
+                  : "Endereço confirmado usado para acessar a conta.",
+                mode === "demo"
+                  ? "This address receives no messages from the demonstration."
+                  : "Confirmed address used to sign in.",
               )}
             >
               <input
                 className="input"
                 id="profile-email"
+                readOnly={mode === "account"}
                 type="email"
                 required
                 maxLength={200}
@@ -286,14 +320,21 @@ export function Settings() {
             <div className="panel-heading">
               <div>
                 <h2>{t("Privacidade por padrão", "Privacy by default")}</h2>
-                <p>{t("Você controla esta demonstração.", "You control this demonstration.")}</p>
+                <p>
+                  {mode === "demo"
+                    ? t("Você controla esta demonstração.", "You control this demonstration.")
+                    : t("Você controla seus dados.", "You control your data.")}
+                </p>
               </div>
               <ShieldCheck size={20} className="text-blue" />
             </div>
             <div className="privacy-facts">
               <p>
                 <Check size={16} />
-                {t("Senhas não são armazenadas.", "Passwords are not stored.")}
+                {t(
+                  "Senhas nunca são salvas neste navegador.",
+                  "Passwords are never saved in this browser.",
+                )}
               </p>
               <p>
                 <Check size={16} />
@@ -301,28 +342,37 @@ export function Settings() {
               </p>
               <p>
                 <Database size={16} />
-                {storageAvailable
-                  ? t("Armazenamento local disponível.", "Local storage available.")
-                  : t(
-                      "Armazenamento indisponível nesta sessão.",
-                      "Storage unavailable in this session.",
-                    )}
+                {mode === "account"
+                  ? t(
+                      "Dados pessoais persistidos na sua conta.",
+                      "Personal data persisted in your account.",
+                    )
+                  : storageAvailable
+                    ? t("Armazenamento local disponível.", "Local storage available.")
+                    : t(
+                        "Armazenamento indisponível nesta sessão.",
+                        "Storage unavailable in this session.",
+                      )}
               </p>
             </div>
           </section>
-          <section className="panel danger-zone">
-            <h2>{t("Recomeçar a demonstração", "Restart the demonstration")}</h2>
-            <p>
-              {t(
-                "Restaure o perfil de exemplo e remova seus favoritos, atividades adicionadas e sessões locais. Idioma e tema serão preservados.",
-                "Restore the sample profile and remove saved questions, added activities and local sessions. Language and theme will be preserved.",
-              )}
-            </p>
-            <Button variant="outline" onClick={() => setResetOpen(true)}>
-              <Trash2 size={15} />
-              {t("Restaurar dados de exemplo", "Restore sample data")}
-            </Button>
-          </section>
+          {mode === "account" ? (
+            <DeleteAccount />
+          ) : (
+            <section className="panel danger-zone">
+              <h2>{t("Recomeçar a demonstração", "Restart the demonstration")}</h2>
+              <p>
+                {t(
+                  "Restaure o perfil de exemplo e remova seus favoritos, atividades adicionadas e sessões locais. Idioma e tema serão preservados.",
+                  "Restore the sample profile and remove saved questions, added activities and local sessions. Language and theme will be preserved.",
+                )}
+              </p>
+              <Button variant="outline" onClick={() => setResetOpen(true)}>
+                <Trash2 size={15} />
+                {t("Restaurar dados de exemplo", "Restore sample data")}
+              </Button>
+            </section>
+          )}
         </div>
       </div>
       <Dialog open={audioOpen} onOpenChange={setAudioOpen}>

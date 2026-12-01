@@ -1,6 +1,7 @@
 "use client";
+import { AccountReport } from "@/features/account/workspace-views";
 
-import Link from "next/link";
+import Link from "@/components/shared/app-link";
 import { useEffect, useState } from "react";
 import {
   Award,
@@ -24,7 +25,7 @@ import { overallLevel } from "@/lib/training";
 import { downloadFile, formatDate } from "@/lib/utils";
 import type { IcaoLevel } from "@/types";
 
-export function PerformanceReport() {
+function DemoPerformanceReport() {
   const { state, t } = useApp();
   const records = [...state.records, ...seedRecords];
   const [recordId, setRecordId] = useState("");
@@ -36,7 +37,7 @@ export function PerformanceReport() {
   const record = records.find((item) => item.id === recordId) ?? records[0];
   const scores = competencies.map((item) => ({
     ...item,
-    score: Math.min(6, Math.max(1, item.score + record.level - 4)) as IcaoLevel,
+    score: Math.min(6, Math.max(1, item.score + (record.level ?? 4) - 4)) as IcaoLevel,
   }));
   const level = overallLevel(scores);
   const mode = simulations.find((item) => item.id === record.mode) ?? simulations[0];
@@ -423,4 +424,9 @@ export function PerformanceReport() {
       <AssessmentNotice />
     </>
   );
+}
+
+export function PerformanceReport() {
+  const { mode } = useApp();
+  return mode === "account" ? <AccountReport /> : <DemoPerformanceReport />;
 }
